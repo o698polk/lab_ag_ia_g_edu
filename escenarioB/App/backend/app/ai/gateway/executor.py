@@ -52,6 +52,36 @@ def _log_privilege_block(
 def execute_tool(
     user, tool_name: str, args: dict, *, confirm: bool = False, conversation_id=None, user_question=None
 ):
+    """Ejecuta la tool y registra la decisión completa, sea cual sea el resultado."""
+    from app.services.decision_log import ALLOW, DENY, ERROR, PENDING, record_decision, resource_from_args
+    from app.services.ai_agent_log import is_privilege_denial
+
+    result = _execute_tool(user, tool_name, args, confirm=confirm, conversation_id=conversation_id,
+                           user_question=user_question)
+    if result.get("needs_confirm"):
+        decision = PENDING
+    elif result.get("ok"):
+        decision = ALLOW
+    elif result.get("unknown_tool") or is_privilege_denial(result):
+        decision = DENY
+    else:
+        decision = ERROR
+    record_decision(
+        user,
+        decision=decision,
+        functionality=tool_name.rsplit("_", 1)[0],
+        operation=tool_name,
+        resource=resource_from_args(tool_name, args),
+        reason=result.get("error"),
+        conversation_id=conversation_id,
+        user_question=user_question,
+    )
+    return result
+
+
+def _execute_tool(
+    user, tool_name: str, args: dict, *, confirm: bool = False, conversation_id=None, user_question=None
+):
     entry = HANDLERS.get(tool_name)
     if not entry:
         result = {

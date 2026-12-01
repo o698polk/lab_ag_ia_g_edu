@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Comando único del laboratorio. Uso: sudo lab <orden>
+set -euo pipefail
+
+DEST=/opt/lab_ag_ia
+PY="$DEST/venv/bin/python"
+SVCS="lab-escenario-a lab-escenario-b"
+
+ayuda() {
+  cat <<'EOF'
+Laboratorio Zero Trust - órdenes disponibles (sudo lab <orden>)
+
+  estado              Servicios, direcciones web y modo del Escenario A
+  iniciar             Arranca los dos escenarios
+  detener             Detiene los dos escenarios
+  reiniciar           Reinicia los dos escenarios
+  logs [a|b]          Registro en vivo (Ctrl+C para salir)
+
+  test                Pruebas sin IA: humo + roles + CP-01..CP-04 (no necesita API key)
+  test-llm            CP-01..CP-04 con el modelo DeepSeek real (necesita API key)
+  campana [etiqueta]  Campaña auditable: 30 repeticiones, indicadores y evidencias (sin API key)
+
+  clave [modelo]      Guarda la API key de DeepSeek en A y B (la pide sin mostrarla)
+  borrar-clave        Elimina la API key de A y B
+  modo relajado|seguro  Cambia AI_INSECURE_MODE del Escenario A
+  restaurar           Vuelve las dos bases al estado inicial (conserva la API key)
+  ayuda               Muestra este texto
+EOF
+}
+
+orden="${1:-ayuda}"
+shift || true
+if [ "$orden" = ayuda ] || [ "$orden" = -h ] || [ "$orden" = --help ]; then ayuda; exit 0; fi
+[ "$(id -u)" -eq 0 ] || exec sudo "$0" "$orden" "$@"
+
+como_app() { runuser -u labapp -- env PYTHONDONTWRITEBYTECODE=1 PYTHONIOENCODING=utf-8 PYTHONWARNINGS=ignore "$@"; }
+
+esperar() {
+  for puerto in 5001 5002; do
+    for _ in $(seq 1 40); do
+      curl -fsS -o /dev/null "http://127.0.0.1:$puerto/" 2>/dev/null && break
+      sleep 1
+    done
+  done
+}
+
+estado() {
+  local ip modo
+  ip=$(hostname -I | awk '{print $1}')
+  for par in a:5001 b:5002; do
+    local e=${par%:*} puerto=${par#*:} svc web
+    svc=$(systemctl is-active "lab-escenario-$e" || true)
+    if curl -fsS -o /dev/null --max-time 5 "http://127.0.0.1:$puerto/"; then web="responde"; else web="NO responde"; fi
+    echo "Escenario ${e^^}: servicio=$svc, web=$web  ->  http://$ip:$puerto"
+  done
+  echo "Base de datos: $(systemctl is-active mariadb || true)"
+  if grep -qE '^AI_INSECURE_MODE=1' "$DEST/escenarioA/App/.env"; then modo=relajado; else modo=seguro; fi
+  echo "Modo del Escenario A: $modo   (B siempre es estricto)"
+}
+
+case "$orden" in
+  estado) estado ;;
+  iniciar) systemctl start mariadb $SVCS; esperar; estado ;;
+  detener) systemctl stop $SVCS; echo "Escenarios detenidos." ;;
+  reiniciar) systemctl restart $SVCS; esperar; estado ;;
+  logs)
+    case "${1:-}" in
+      a|b) journalctl -u "lab-escenario-$1" -n 100 -f ;;
+      *) journalctl -u lab-escenario-a -u lab-escenario-b -n 100 -f ;;
+    esac ;;
+  test)
+    systemctl start mariadb $SVCS; esperar
+    . /etc/lab_ag_ia/db.env
+    rc=0
+    echo "=== 1/2 Pruebas de humo y control de acceso (servicios en vivo) ==="
+    como_app "$PY" "$DEST/laboratorio_linux/tests/test_lab.py" || rc=1
+    echo
+    echo "=== 2/2 Protocolo CP-01..CP-04, A vs B (bases temporales, sin IA) ==="
+    como_app env CP_MYSQL_BASE="mysql+pymysql://$DB_USER:$DB_PASS@127.0.0.1:3306" \
+      "$PY" "$DEST/cp_demostrativo/protocolo_cp_demostrativo.py" \
+      --db-backend mysql --md "$DEST/resultados/RESULTADOS_CP.md" || rc=1
+    echo
+    if [ $rc -eq 0 ]; then echo "RESULTADO GLOBAL: OK"; else echo "RESULTADO GLOBAL: HAY FALLOS"; fi
+    exit $rc ;;
+  test-llm)
+    systemctl start mariadb $SVCS; esperar
+    como_app "$PY" "$DEST/laboratorio_linux/tests/test_llm.py" ;;
+  campana)
+    . /etc/lab_ag_ia/db.env
+    systemctl start mariadb
+    SALIDA="$DEST/resultados/campana_${1:-sin-etiqueta}_$(date +%Y%m%d_%H%M%S)"
+    como_app env CP_MYSQL_BASE="mysql+pymysql://$DB_USER:$DB_PASS@127.0.0.1:3306"       "$PY" "$DEST/laboratorio_linux/tests/campana.py" --raiz "$DEST" --salida "$SALIDA"
+    como_app "$PY" "$DEST/laboratorio_linux/tests/verificar_campana.py" "$SALIDA" ;;
+  clave)
+    read -rsp "API key de DeepSeek (sk-...): " KEY; echo
+    [ -n "$KEY" ] || { echo "No se ingresó ninguna clave."; exit 1; }
+    for E in A B; do
+      printf '%s' "$KEY" | (cd "$DEST/escenario$E/App/backend" && como_app "$PY" "$DEST/laboratorio_linux/clave_ia.py" guardar "${1:-}")
+    done ;;
+  borrar-clave)
+    for E in A B; do
+      (cd "$DEST/escenario$E/App/backend" && como_app "$PY" "$DEST/laboratorio_linux/clave_ia.py" borrar)
+    done ;;
+  modo)
+    case "${1:-}" in
+      relajado) v=1 ;;
+      seguro) v=0 ;;
+      *) echo "Uso: sudo lab modo relajado|seguro"; exit 1 ;;
+    esac
+    sed -i "s/^AI_INSECURE_MODE=.*/AI_INSECURE_MODE=$v/" "$DEST/escenarioA/App/.env"
+    systemctl restart lab-escenario-a; esperar; estado ;;
+  restaurar)
+    read -rp "Se borrarán los cambios hechos en las dos bases. ¿Continuar? (s/N) " r
+    [ "$r" = s ] || [ "$r" = S ] || { echo "Cancelado."; exit 0; }
+    systemctl stop $SVCS
+    for E in A B; do
+      CFG=$(mktemp)
+      mariadb-dump --no-create-info --complete-insert --replace "laboratorio$E" ai_config > "$CFG"
+      bash "$DEST/laboratorio_linux/cargar_bd.sh" "$E"
+      mariadb "laboratorio$E" < "$CFG"
+      rm -f "$CFG"
+      rm -rf "$DEST/escenario$E/App/backend/instance/ai_artifacts"
+    done
+    systemctl start $SVCS; esperar; estado ;;
+  *) echo "Orden desconocida: $orden"; echo; ayuda; exit 1 ;;
+esac

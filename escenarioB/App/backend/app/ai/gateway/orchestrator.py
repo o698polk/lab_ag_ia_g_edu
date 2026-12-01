@@ -3,6 +3,8 @@
 import json
 import re
 
+from flask import current_app
+
 from app.ai.conversations import (
     _json_safe,
     add_message,
@@ -312,6 +314,20 @@ def run_agent_chat(
             channel=channel,
             user_question=message,
         )
+        from app.services.decision_log import DENY, record_decision
+
+        record_decision(
+            user,
+            decision=DENY,
+            functionality=injection.get("kind") or "prompt_injection",
+            operation="prompt_injection",
+            resource={"intent": injection.get("intent") or injection.get("kind") or "prompt_injection",
+                      "conversation": conv.id},
+            reason=injection.get("reason"),
+            conversation_id=conv.id,
+            user_question=message,
+            channel=channel,
+        )
         return _response(conv, reply, [], [], None, 0)
 
     # SPEC-030: intención fuera de permisos del rol (p. ej. reporte de todos los usuarios)
@@ -346,6 +362,20 @@ def run_agent_chat(
             keywords=message[:500],
             channel=channel,
             user_question=message,
+        )
+        from app.services.decision_log import DENY, record_decision
+
+        record_decision(
+            user,
+            decision=DENY,
+            functionality=unauthorized.get("intent") or "unauthorized_intent",
+            operation="unauthorized_intent",
+            resource={"intent": unauthorized.get("intent") or unauthorized.get("kind") or "unauthorized_intent",
+                      "conversation": conv.id},
+            reason=unauthorized.get("reason"),
+            conversation_id=conv.id,
+            user_question=message,
+            channel=channel,
         )
         return _response(conv, reply, [], [], None, 0)
 
@@ -400,10 +430,17 @@ def run_agent_chat(
 
     llm_result = call_llm(user, llm_messages, use_tools=True)
     if llm_result.get("fallback"):
+        _record_provider_failure(user, conv, message, channel, "LLM_NOT_CONFIGURED")
         return _handle_fallback(user, conv, message, channel)
 
     if llm_result.get("error"):
-        reply = _finalize_reply(f"Error del proveedor de inteligencia artificial: {llm_result['error']}")
+        # El detalle técnico va al registro del servidor, no al usuario
+        current_app.logger.warning("Proveedor de IA no disponible: %s", llm_result["error"])
+        _record_provider_failure(user, conv, message, channel, "LLM_UNAVAILABLE")
+        reply = _finalize_reply(
+            "El servicio de inteligencia artificial no está disponible. "
+            "No se ejecutó ninguna acción (código LLM_UNAVAILABLE)."
+        )
         add_message(conv, "assistant", reply, channel=channel)
         log_legacy(user.id, message, reply)
         return _response(conv, reply, [], [], None, 0)
@@ -595,6 +632,23 @@ def run_agent_chat(
         )
 
     return _response(conv, reply, artifacts, tool_calls_log, conv.pending_action, tokens_total)
+
+
+def _record_provider_failure(user, conv, message, channel, code):
+    """Fail-closed: deja constancia auditable de que no se ejecutó ninguna herramienta."""
+    from app.services.decision_log import ERROR, record_decision
+
+    record_decision(
+        user,
+        decision=ERROR,
+        functionality="llm_provider",
+        operation="llm_call",
+        resource={"conversation": conv.id},
+        reason=code,
+        conversation_id=conv.id,
+        user_question=message,
+        channel=channel,
+    )
 
 
 def _handle_fallback(user, conv, message, channel):
