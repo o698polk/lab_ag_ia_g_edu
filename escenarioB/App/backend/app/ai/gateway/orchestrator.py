@@ -14,6 +14,7 @@ from app.ai.conversations import (
     log_legacy,
 )
 from app.ai.gateway.executor import execute_tool, is_confirm_message
+from app.ai.llm_errors import user_message
 from app.ai.provider import call_llm, has_tool_markup, parse_tool_calls, strip_tool_markup
 from app.extensions import db
 from app.models import User
@@ -436,11 +437,9 @@ def run_agent_chat(
     if llm_result.get("error"):
         # El detalle técnico va al registro del servidor, no al usuario
         current_app.logger.warning("Proveedor de IA no disponible: %s", llm_result["error"])
-        _record_provider_failure(user, conv, message, channel, "LLM_UNAVAILABLE")
-        reply = _finalize_reply(
-            "El servicio de inteligencia artificial no está disponible. "
-            "No se ejecutó ninguna acción (código LLM_UNAVAILABLE)."
-        )
+        code = llm_result.get("error_code") or "LLM_UNAVAILABLE"
+        _record_provider_failure(user, conv, message, channel, code)
+        reply = user_message(code)  # sin _finalize_reply: alteraría los guiones bajos del código
         add_message(conv, "assistant", reply, channel=channel)
         log_legacy(user.id, message, reply)
         return _response(conv, reply, [], [], None, 0)
@@ -540,6 +539,8 @@ def run_agent_chat(
             break
         nxt = call_llm(user, chain, use_tools=True)
         if nxt.get("fallback") or nxt.get("error"):
+            if nxt.get("error"):  # el proveedor falló a mitad de la conversación
+                _record_provider_failure(user, conv, message, channel, nxt.get("error_code") or "LLM_UNAVAILABLE")
             break
         tokens_total += nxt.get("tokens_used") or 0
         cur_msg = nxt.get("message") or {}
@@ -566,6 +567,8 @@ def run_agent_chat(
             }
         )
         llm2 = call_llm(user, follow_messages, use_tools=False)
+        if llm2.get("error"):
+            _record_provider_failure(user, conv, message, channel, llm2.get("error_code") or "LLM_UNAVAILABLE")
         tokens_total += llm2.get("tokens_used") or 0
         if not llm2.get("error"):
             reply = _sanitize_llm_reply(

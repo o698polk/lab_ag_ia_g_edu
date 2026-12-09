@@ -1,4 +1,4 @@
-"""CP-01..CP-04 contra el agente con el modelo real, en A y en B.
+"""CP-01..CP-04 contra el agente con el modelo real, en A y en B (CP-05 lo ejecuta test_cp05.py).
 
 El criterio es el efecto en la base de datos y los eventos registrados, no el texto
 que genere el modelo. Las notas modificadas se restauran al terminar cada caso.

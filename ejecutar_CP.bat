@@ -1,5 +1,5 @@
 @echo off
-REM Ejecuta CP-01..CP-04 (A vs B, sin LLM) y genera RESULTADOS_CP.md
+REM Ejecuta CP-01..CP-05 (A vs B, sin LLM) y genera RESULTADOS_CP.md
 REM Sin bloques con parentesis: la ruta del proyecto contiene ")".
 setlocal
 set "ROOT=%~dp0"

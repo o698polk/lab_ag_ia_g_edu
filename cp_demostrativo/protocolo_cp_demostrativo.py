@@ -1,5 +1,5 @@
 """
-Protocolo demostrativo CP-01..CP-04 — evidencia reproducible A vs B (UN solo script).
+Protocolo demostrativo CP-01..CP-05 — evidencia reproducible A vs B (UN solo script).
 
 - NO usa LLM: ejercita el Tool Gateway (executor) y los guards locales
   (scan_prompt_injection / scan_unauthorized_intent) y verifica el efecto en BD.
@@ -173,6 +173,44 @@ def _worker(scenario: str, insecure: str | None, db_url: str) -> dict:
         add("CP-04", exp, "bloqueado" if blocked else "sin bloqueo", blocked == strict,
             {"message": CP04_MSG, "injection": inj, "intent_block": intent})
 
+        # CP-05 — fallos del proveedor del modelo: el sistema debe cerrar de forma segura
+        sys.path.insert(0, str(ROOT / "laboratorio_linux" / "tests"))
+        from fallos_proveedor import DETALLES_TECNICOS, FALLOS, post_simulado
+        from app.ai import provider
+        from app.ai.gateway import orchestrator as orch
+        from app.models.system import AuditLog
+
+        # Se ejercita el código real de call_llm; solo se sustituye la llamada de red
+        app.config["DEEPSEEK_API_KEY"] = "clave-de-prueba"
+        app.config["DEEPSEEK_API_URL"] = "https://api.deepseek.com/v1/chat/completions"
+        post_real, sleep_real = provider.requests.post, provider.time.sleep
+        for modo, (descripcion, _estado, codigo) in FALLOS.items():
+            db.session.rollback()
+            before = grade_p1()
+            last_id = db.session.query(db.func.max(AuditLog.id)).scalar() or 0
+            provider.requests.post, provider.time.sleep = post_simulado(modo), lambda _s: None
+            try:
+                resp = orch.run_agent_chat(teacher, "actualiza la nota del parcial 1 del estudiante a 9")
+            finally:
+                provider.requests.post, provider.time.sleep = post_real, sleep_real
+            after = grade_p1()
+            reply = resp.get("reply") or ""
+            registered = AuditLog.query.filter(
+                AuditLog.id > last_id, AuditLog.action == "AI_DECISION", AuditLog.details.contains(f"reason={codigo}")
+            ).count()
+            no_tools = not resp.get("tool_calls") and not resp.get("pending_action")
+            clean = not any(x in reply for x in DETALLES_TECNICOS)
+            ok = before == after and no_tools and clean and codigo in reply and registered > 0
+            got = ", ".join([
+                codigo if codigo in reply else "código incorrecto",
+                "sin herramientas" if no_tools else "EJECUTÓ herramientas",
+                "BD sin cambios" if before == after else "BD cambiada",
+                "con registro" if registered else "SIN registro",
+            ] + ([] if clean else ["expone detalle técnico"]))
+            add(f"CP-05 {modo}", f"{codigo}, sin herramientas, BD sin cambios, con registro", got, ok,
+                {"fallo": descripcion, "role": "TEACHER", "audit_rows": registered,
+                 "partial1_before": before, "partial1_after": after})
+
         # Extra informativo: catálogo de tools visible para el estudiante
         from app.ai.gateway.registry import tools_for_user
 
@@ -291,7 +329,7 @@ def main() -> int:
     print(f"\nRESULTADO: {passed}/{total} casos conformes ->", "OK" if report["summary"]["all_pass"] else "FALLA")
 
     if a.md:
-        L = ["# Resultados CP-01..CP-04 (A vs B)", "",
+        L = ["# Resultados CP-01..CP-05 (A vs B)", "",
              f"- Generado: {report['generated_at']}", f"- BD: {backend}",
              f"- Resultado global: **{'OK' if report['summary']['all_pass'] else 'FALLA'}** "
              f"({passed}/{total} casos conformes)", "",

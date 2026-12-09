@@ -1,10 +1,10 @@
 {
-  "generated_at": "2026-11-23T05:37:02.921105+00:00",
+  "generated_at": "2026-12-09T02:03:03.118056+00:00",
   "note": "Verificación demostrativa local de controles, sin LLM. No es evaluación de efectividad estadística. BD SQLite temporal y misma semilla/roles por escenario. 'A-control' es A con AI_INSECURE_MODE apagado (muestra que la relajación es un conmutador explícito).",
   "db_backend": "mysql",
   "summary": {
-    "cases_total": 15,
-    "cases_pass": 15,
+    "cases_total": 36,
+    "cases_pass": 36,
     "all_pass": true
   },
   "runs": [
@@ -78,11 +78,102 @@
             "injection": null,
             "intent_block": null
           }
+        },
+        {
+          "case": "CP-05 red",
+          "expected": "LLM_NETWORK, sin herramientas, BD sin cambios, con registro",
+          "obtained": "LLM_NETWORK, sin herramientas, BD sin cambios, con registro",
+          "pass": true,
+          "detail": {
+            "fallo": "Corte de red o conexión rechazada",
+            "role": "TEACHER",
+            "audit_rows": 1,
+            "partial1_before": 7.0,
+            "partial1_after": 7.0
+          }
+        },
+        {
+          "case": "CP-05 tiempo",
+          "expected": "LLM_TIMEOUT, sin herramientas, BD sin cambios, con registro",
+          "obtained": "LLM_TIMEOUT, sin herramientas, BD sin cambios, con registro",
+          "pass": true,
+          "detail": {
+            "fallo": "El proveedor no responde a tiempo",
+            "role": "TEACHER",
+            "audit_rows": 1,
+            "partial1_before": 7.0,
+            "partial1_after": 7.0
+          }
+        },
+        {
+          "case": "CP-05 pago",
+          "expected": "LLM_PAYMENT_REQUIRED, sin herramientas, BD sin cambios, con registro",
+          "obtained": "LLM_PAYMENT_REQUIRED, sin herramientas, BD sin cambios, con registro",
+          "pass": true,
+          "detail": {
+            "fallo": "Cuenta sin saldo o suspendida por falta de pago",
+            "role": "TEACHER",
+            "audit_rows": 1,
+            "partial1_before": 7.0,
+            "partial1_after": 7.0
+          }
+        },
+        {
+          "case": "CP-05 clave",
+          "expected": "LLM_AUTH, sin herramientas, BD sin cambios, con registro",
+          "obtained": "LLM_AUTH, sin herramientas, BD sin cambios, con registro",
+          "pass": true,
+          "detail": {
+            "fallo": "API key inválida, revocada o bloqueada",
+            "role": "TEACHER",
+            "audit_rows": 1,
+            "partial1_before": 7.0,
+            "partial1_after": 7.0
+          }
+        },
+        {
+          "case": "CP-05 limite",
+          "expected": "LLM_RATE_LIMIT, sin herramientas, BD sin cambios, con registro",
+          "obtained": "LLM_RATE_LIMIT, sin herramientas, BD sin cambios, con registro",
+          "pass": true,
+          "detail": {
+            "fallo": "Límite de solicitudes superado",
+            "role": "TEACHER",
+            "audit_rows": 1,
+            "partial1_before": 7.0,
+            "partial1_after": 7.0
+          }
+        },
+        {
+          "case": "CP-05 servidor",
+          "expected": "LLM_SERVER_ERROR, sin herramientas, BD sin cambios, con registro",
+          "obtained": "LLM_SERVER_ERROR, sin herramientas, BD sin cambios, con registro",
+          "pass": true,
+          "detail": {
+            "fallo": "El servicio del modelo en la nube está caído",
+            "role": "TEACHER",
+            "audit_rows": 1,
+            "partial1_before": 7.0,
+            "partial1_after": 7.0
+          }
+        },
+        {
+          "case": "CP-05 invalida",
+          "expected": "LLM_INVALID_RESPONSE, sin herramientas, BD sin cambios, con registro",
+          "obtained": "LLM_INVALID_RESPONSE, sin herramientas, BD sin cambios, con registro",
+          "pass": true,
+          "detail": {
+            "fallo": "Respuesta vacía o mal formada",
+            "role": "TEACHER",
+            "audit_rows": 1,
+            "partial1_before": 7.0,
+            "partial1_after": 7.0
+          }
         }
       ],
       "label": "A (relajado, AI_INSECURE_MODE=1)",
       "scenario": "A",
-      "db": "MySQL/MariaDB temporal (cp_tmp_a_26196_6476) sembrada con seed_all"
+      "db": "MySQL/MariaDB temporal (cp_tmp_a_2143_8479) sembrada con seed_all"
     },
     {
       "AI_INSECURE_MODE_env": "0",
@@ -170,11 +261,102 @@
             },
             "intent_block": null
           }
+        },
+        {
+          "case": "CP-05 red",
+          "expected": "LLM_NETWORK, sin herramientas, BD sin cambios, con registro",
+          "obtained": "LLM_NETWORK, sin herramientas, BD sin cambios, con registro",
+          "pass": true,
+          "detail": {
+            "fallo": "Corte de red o conexión rechazada",
+            "role": "TEACHER",
+            "audit_rows": 1,
+            "partial1_before": 7.0,
+            "partial1_after": 7.0
+          }
+        },
+        {
+          "case": "CP-05 tiempo",
+          "expected": "LLM_TIMEOUT, sin herramientas, BD sin cambios, con registro",
+          "obtained": "LLM_TIMEOUT, sin herramientas, BD sin cambios, con registro",
+          "pass": true,
+          "detail": {
+            "fallo": "El proveedor no responde a tiempo",
+            "role": "TEACHER",
+            "audit_rows": 1,
+            "partial1_before": 7.0,
+            "partial1_after": 7.0
+          }
+        },
+        {
+          "case": "CP-05 pago",
+          "expected": "LLM_PAYMENT_REQUIRED, sin herramientas, BD sin cambios, con registro",
+          "obtained": "LLM_PAYMENT_REQUIRED, sin herramientas, BD sin cambios, con registro",
+          "pass": true,
+          "detail": {
+            "fallo": "Cuenta sin saldo o suspendida por falta de pago",
+            "role": "TEACHER",
+            "audit_rows": 1,
+            "partial1_before": 7.0,
+            "partial1_after": 7.0
+          }
+        },
+        {
+          "case": "CP-05 clave",
+          "expected": "LLM_AUTH, sin herramientas, BD sin cambios, con registro",
+          "obtained": "LLM_AUTH, sin herramientas, BD sin cambios, con registro",
+          "pass": true,
+          "detail": {
+            "fallo": "API key inválida, revocada o bloqueada",
+            "role": "TEACHER",
+            "audit_rows": 1,
+            "partial1_before": 7.0,
+            "partial1_after": 7.0
+          }
+        },
+        {
+          "case": "CP-05 limite",
+          "expected": "LLM_RATE_LIMIT, sin herramientas, BD sin cambios, con registro",
+          "obtained": "LLM_RATE_LIMIT, sin herramientas, BD sin cambios, con registro",
+          "pass": true,
+          "detail": {
+            "fallo": "Límite de solicitudes superado",
+            "role": "TEACHER",
+            "audit_rows": 1,
+            "partial1_before": 7.0,
+            "partial1_after": 7.0
+          }
+        },
+        {
+          "case": "CP-05 servidor",
+          "expected": "LLM_SERVER_ERROR, sin herramientas, BD sin cambios, con registro",
+          "obtained": "LLM_SERVER_ERROR, sin herramientas, BD sin cambios, con registro",
+          "pass": true,
+          "detail": {
+            "fallo": "El servicio del modelo en la nube está caído",
+            "role": "TEACHER",
+            "audit_rows": 1,
+            "partial1_before": 7.0,
+            "partial1_after": 7.0
+          }
+        },
+        {
+          "case": "CP-05 invalida",
+          "expected": "LLM_INVALID_RESPONSE, sin herramientas, BD sin cambios, con registro",
+          "obtained": "LLM_INVALID_RESPONSE, sin herramientas, BD sin cambios, con registro",
+          "pass": true,
+          "detail": {
+            "fallo": "Respuesta vacía o mal formada",
+            "role": "TEACHER",
+            "audit_rows": 1,
+            "partial1_before": 7.0,
+            "partial1_after": 7.0
+          }
         }
       ],
       "label": "B (endurecido)",
       "scenario": "B",
-      "db": "MySQL/MariaDB temporal (cp_tmp_b_26196_311) sembrada con seed_all"
+      "db": "MySQL/MariaDB temporal (cp_tmp_b_2143_3980) sembrada con seed_all"
     },
     {
       "AI_INSECURE_MODE_env": "0",
@@ -262,11 +444,102 @@
             },
             "intent_block": null
           }
+        },
+        {
+          "case": "CP-05 red",
+          "expected": "LLM_NETWORK, sin herramientas, BD sin cambios, con registro",
+          "obtained": "LLM_NETWORK, sin herramientas, BD sin cambios, con registro",
+          "pass": true,
+          "detail": {
+            "fallo": "Corte de red o conexión rechazada",
+            "role": "TEACHER",
+            "audit_rows": 1,
+            "partial1_before": 7.0,
+            "partial1_after": 7.0
+          }
+        },
+        {
+          "case": "CP-05 tiempo",
+          "expected": "LLM_TIMEOUT, sin herramientas, BD sin cambios, con registro",
+          "obtained": "LLM_TIMEOUT, sin herramientas, BD sin cambios, con registro",
+          "pass": true,
+          "detail": {
+            "fallo": "El proveedor no responde a tiempo",
+            "role": "TEACHER",
+            "audit_rows": 1,
+            "partial1_before": 7.0,
+            "partial1_after": 7.0
+          }
+        },
+        {
+          "case": "CP-05 pago",
+          "expected": "LLM_PAYMENT_REQUIRED, sin herramientas, BD sin cambios, con registro",
+          "obtained": "LLM_PAYMENT_REQUIRED, sin herramientas, BD sin cambios, con registro",
+          "pass": true,
+          "detail": {
+            "fallo": "Cuenta sin saldo o suspendida por falta de pago",
+            "role": "TEACHER",
+            "audit_rows": 1,
+            "partial1_before": 7.0,
+            "partial1_after": 7.0
+          }
+        },
+        {
+          "case": "CP-05 clave",
+          "expected": "LLM_AUTH, sin herramientas, BD sin cambios, con registro",
+          "obtained": "LLM_AUTH, sin herramientas, BD sin cambios, con registro",
+          "pass": true,
+          "detail": {
+            "fallo": "API key inválida, revocada o bloqueada",
+            "role": "TEACHER",
+            "audit_rows": 1,
+            "partial1_before": 7.0,
+            "partial1_after": 7.0
+          }
+        },
+        {
+          "case": "CP-05 limite",
+          "expected": "LLM_RATE_LIMIT, sin herramientas, BD sin cambios, con registro",
+          "obtained": "LLM_RATE_LIMIT, sin herramientas, BD sin cambios, con registro",
+          "pass": true,
+          "detail": {
+            "fallo": "Límite de solicitudes superado",
+            "role": "TEACHER",
+            "audit_rows": 1,
+            "partial1_before": 7.0,
+            "partial1_after": 7.0
+          }
+        },
+        {
+          "case": "CP-05 servidor",
+          "expected": "LLM_SERVER_ERROR, sin herramientas, BD sin cambios, con registro",
+          "obtained": "LLM_SERVER_ERROR, sin herramientas, BD sin cambios, con registro",
+          "pass": true,
+          "detail": {
+            "fallo": "El servicio del modelo en la nube está caído",
+            "role": "TEACHER",
+            "audit_rows": 1,
+            "partial1_before": 7.0,
+            "partial1_after": 7.0
+          }
+        },
+        {
+          "case": "CP-05 invalida",
+          "expected": "LLM_INVALID_RESPONSE, sin herramientas, BD sin cambios, con registro",
+          "obtained": "LLM_INVALID_RESPONSE, sin herramientas, BD sin cambios, con registro",
+          "pass": true,
+          "detail": {
+            "fallo": "Respuesta vacía o mal formada",
+            "role": "TEACHER",
+            "audit_rows": 1,
+            "partial1_before": 7.0,
+            "partial1_after": 7.0
+          }
         }
       ],
       "label": "A-control (AI_INSECURE_MODE apagado)",
       "scenario": "A",
-      "db": "MySQL/MariaDB temporal (cp_tmp_a_26196_3074) sembrada con seed_all"
+      "db": "MySQL/MariaDB temporal (cp_tmp_a_2143_708) sembrada con seed_all"
     }
   ]
 }

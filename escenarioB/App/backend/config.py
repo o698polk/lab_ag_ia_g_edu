@@ -39,6 +39,7 @@ class Config:
     DEEPSEEK_API_URL = os.getenv("DEEPSEEK_API_URL", "https://api.deepseek.com/v1/chat/completions")
     DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY", "")
     DEEPSEEK_MODEL = os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
+    DEEPSEEK_TIMEOUT = float(os.getenv("DEEPSEEK_TIMEOUT", "60"))
 
     SYSTEM_NAME = os.getenv("SYSTEM_NAME", "Sistema de Gestión Académica")
     ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@institucion.edu")

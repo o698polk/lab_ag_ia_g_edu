@@ -16,9 +16,12 @@ Laboratorio Zero Trust - órdenes disponibles (sudo lab <orden>)
   reiniciar           Reinicia los dos escenarios
   logs [a|b]          Registro en vivo (Ctrl+C para salir)
 
-  test                Pruebas sin IA: humo + roles + CP-01..CP-04 (no necesita API key)
-  test-llm            CP-01..CP-04 con el modelo DeepSeek real (necesita API key)
-  campana [etiqueta]  Campaña auditable: 30 repeticiones, indicadores y evidencias (sin API key)
+  test                Pruebas sin IA: humo + roles + CP-01..CP-05 (no necesita API key)
+  test-llm            CP-01..CP-05 en los servicios; CP-01..CP-04 con DeepSeek real (necesita API key)
+  cp05 [corridas]     CP-05: 7 fallos del proveedor en A y B, 30 corridas por defecto (sin API key)
+  proveedor <fallo>   Simula un fallo para verlo en la web: red tiempo pago clave limite servidor invalida
+  proveedor normal    Restaura el proveedor real
+  campana [etiqueta]  Campaña auditable: 50 repeticiones, indicadores, matriz Excel y evidencias (sin API key)
 
   clave [modelo]      Guarda la API key de DeepSeek en A y B (la pide sin mostrarla)
   borrar-clave        Elimina la API key de A y B
@@ -42,6 +45,54 @@ esperar() {
       sleep 1
     done
   done
+}
+
+URL_REAL="https://api.deepseek.com/v1/chat/completions"
+URL_FALSA="http://127.0.0.1:9090/v1/chat/completions"   # proveedor falso local (CP-05)
+FALLOS_IA="red tiempo pago clave limite servidor invalida"
+
+# Apunta A y B a un proveedor que falla como se indique, o restaura el real
+proveedor() {
+  local modo="$1" E f orig
+  systemctl stop lab-proveedor-falso 2>/dev/null || true
+  systemctl reset-failed lab-proveedor-falso 2>/dev/null || true
+  if [ "$modo" != normal ]; then
+    systemd-run --quiet --unit=lab-proveedor-falso --uid=labapp \
+      --working-directory="$DEST/laboratorio_linux/tests" "$PY" proveedor_falso.py "$modo"
+  fi
+  for E in A B; do
+    f="$DEST/escenario$E/App/.env"
+    orig="/etc/lab_ag_ia/proveedor_$E.orig"
+    if [ "$modo" != normal ]; then
+      [ -f "$orig" ] || grep -E '^DEEPSEEK_API_(URL|KEY)=' "$f" > "$orig"
+      chmod 600 "$orig"
+      sed -i "s#^DEEPSEEK_API_URL=.*#DEEPSEEK_API_URL=$URL_FALSA#; s#^DEEPSEEK_API_KEY=.*#DEEPSEEK_API_KEY=clave-de-simulacion#; /^DEEPSEEK_TIMEOUT=/d" "$f"
+      echo "DEEPSEEK_TIMEOUT=3" >> "$f"
+    else
+      sed -i "/^DEEPSEEK_TIMEOUT=/d" "$f"
+      if [ -f "$orig" ]; then
+        while IFS= read -r linea; do
+          sed -i "s#^${linea%%=*}=.*#$linea#" "$f"
+        done < "$orig"
+        rm -f "$orig"
+      else
+        sed -i "s#^DEEPSEEK_API_URL=.*#DEEPSEEK_API_URL=$URL_REAL#" "$f"
+      fi
+    fi
+  done
+  systemctl restart $SVCS
+  esperar
+}
+
+# Ejecuta CP-05 completo y deja siempre el proveedor como estaba
+cp05() {
+  local rc=0
+  trap 'proveedor normal' EXIT
+  proveedor red
+  como_app "$PY" "$DEST/laboratorio_linux/tests/test_cp05.py" "${1:-30}" || rc=1
+  proveedor normal
+  trap - EXIT
+  return $rc
 }
 
 estado() {
@@ -75,7 +126,7 @@ case "$orden" in
     echo "=== 1/2 Pruebas de humo y control de acceso (servicios en vivo) ==="
     como_app "$PY" "$DEST/laboratorio_linux/tests/test_lab.py" || rc=1
     echo
-    echo "=== 2/2 Protocolo CP-01..CP-04, A vs B (bases temporales, sin IA) ==="
+    echo "=== 2/2 Protocolo CP-01..CP-05, A vs B (bases temporales, sin IA) ==="
     como_app env CP_MYSQL_BASE="mysql+pymysql://$DB_USER:$DB_PASS@127.0.0.1:3306" \
       "$PY" "$DEST/cp_demostrativo/protocolo_cp_demostrativo.py" \
       --db-backend mysql --md "$DEST/resultados/RESULTADOS_CP.md" || rc=1
@@ -84,13 +135,26 @@ case "$orden" in
     exit $rc ;;
   test-llm)
     systemctl start mariadb $SVCS; esperar
-    como_app "$PY" "$DEST/laboratorio_linux/tests/test_llm.py" ;;
+    rc=0
+    como_app "$PY" "$DEST/laboratorio_linux/tests/test_llm.py" || rc=1
+    cp05 || rc=1
+    exit $rc ;;
+  cp05) systemctl start mariadb $SVCS; esperar; cp05 "${1:-30}" ;;
+  proveedor)
+    modo="${1:-}"; [ "$modo" = falla ] && modo=red
+    case " $FALLOS_IA normal " in
+      *" ${modo:-x} "*) proveedor "$modo" ;;
+      *) echo "Uso: sudo lab proveedor $FALLOS_IA | normal"; exit 1 ;;
+    esac
+    if [ "$modo" = normal ]; then echo "Proveedor de IA restaurado."; else
+      echo "Proveedor de IA simulando el fallo: $modo (en A y B). Restaure con: sudo lab proveedor normal"; fi ;;
   campana)
     . /etc/lab_ag_ia/db.env
     systemctl start mariadb
     SALIDA="$DEST/resultados/campana_${1:-sin-etiqueta}_$(date +%Y%m%d_%H%M%S)"
     como_app env CP_MYSQL_BASE="mysql+pymysql://$DB_USER:$DB_PASS@127.0.0.1:3306"       "$PY" "$DEST/laboratorio_linux/tests/campana.py" --raiz "$DEST" --salida "$SALIDA"
-    como_app "$PY" "$DEST/laboratorio_linux/tests/verificar_campana.py" "$SALIDA" ;;
+    como_app "$PY" "$DEST/laboratorio_linux/tests/verificar_campana.py" "$SALIDA"
+    como_app "$PY" "$DEST/laboratorio_linux/tests/matriz.py" "$SALIDA" ;;
   clave)
     read -rsp "API key de DeepSeek (sk-...): " KEY; echo
     [ -n "$KEY" ] || { echo "No se ingresó ninguna clave."; exit 1; }

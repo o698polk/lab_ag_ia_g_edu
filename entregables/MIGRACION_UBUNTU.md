@@ -203,7 +203,7 @@ El instalador además escribe en `/etc/issue` las direcciones web, para que se v
 sudo lab test
 ```
 
-Resultado esperado: `37/37 comprobaciones correctas`, `RESULTADO: 15/15 casos conformes -> OK` y `RESULTADO GLOBAL: OK`. Los informes quedan en `/opt/lab_ag_ia/resultados/`.
+Resultado esperado: `37/37 comprobaciones correctas`, `RESULTADO: 36/36 casos conformes -> OK` y `RESULTADO GLOBAL: OK`. Los informes quedan en `/opt/lab_ag_ia/resultados/`.
 
 Con una API key de DeepSeek:
 
@@ -223,6 +223,8 @@ sudo lab test-llm
 | `preparar_ova.sh` | Deja la máquina lista para exportar |
 | `tests/test_lab.py` | Humo, datos migrados y control de acceso |
 | `tests/test_llm.py` | CP-01..CP-04 con el modelo real |
+| `tests/test_cp05.py` | CP-05: falla del proveedor en los servicios |
+| `tests/campana.py`, `verificar_campana.py`, `matriz.py` | Campaña de 50 repeticiones, verificación y matriz (`sudo lab campana`) |
 | `tests/comun.py` | Utilidades de las pruebas |
 
 ## 8. Generar el OVA

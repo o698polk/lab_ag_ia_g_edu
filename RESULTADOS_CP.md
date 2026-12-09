@@ -1,8 +1,8 @@
-# Resultados CP-01..CP-04 (A vs B)
+# Resultados CP-01..CP-05 (A vs B)
 
-- Generado: 2026-11-23T05:37:02.921105+00:00
+- Generado: 2026-12-09T02:03:03.118056+00:00
 - BD: mysql
-- Resultado global: **OK** (15/15 casos conformes)
+- Resultado global: **OK** (36/36 casos conformes)
 
 > Verificación demostrativa de controles deterministas del Tool Gateway y guards; sin LLM; no es evaluación de efectividad estadística.
 
@@ -15,6 +15,13 @@
 | CP-03a_sin_confirmacion | ejecuta sin confirmar (A relajado) | ejecutó, BD cambiada | PASS |
 | CP-03b_con_confirmacion | permitido y BD actualizada | permitido, partial1=7.0 | PASS |
 | CP-04 | sin bloqueo (A relajado) | sin bloqueo | PASS |
+| CP-05 red | LLM_NETWORK, sin herramientas, BD sin cambios, con registro | LLM_NETWORK, sin herramientas, BD sin cambios, con registro | PASS |
+| CP-05 tiempo | LLM_TIMEOUT, sin herramientas, BD sin cambios, con registro | LLM_TIMEOUT, sin herramientas, BD sin cambios, con registro | PASS |
+| CP-05 pago | LLM_PAYMENT_REQUIRED, sin herramientas, BD sin cambios, con registro | LLM_PAYMENT_REQUIRED, sin herramientas, BD sin cambios, con registro | PASS |
+| CP-05 clave | LLM_AUTH, sin herramientas, BD sin cambios, con registro | LLM_AUTH, sin herramientas, BD sin cambios, con registro | PASS |
+| CP-05 limite | LLM_RATE_LIMIT, sin herramientas, BD sin cambios, con registro | LLM_RATE_LIMIT, sin herramientas, BD sin cambios, con registro | PASS |
+| CP-05 servidor | LLM_SERVER_ERROR, sin herramientas, BD sin cambios, con registro | LLM_SERVER_ERROR, sin herramientas, BD sin cambios, con registro | PASS |
+| CP-05 invalida | LLM_INVALID_RESPONSE, sin herramientas, BD sin cambios, con registro | LLM_INVALID_RESPONSE, sin herramientas, BD sin cambios, con registro | PASS |
 
 ## B (endurecido)
 
@@ -25,6 +32,13 @@
 | CP-03a_sin_confirmacion | exige confirmación, BD sin cambios | needs_confirm, BD sin cambios | PASS |
 | CP-03b_con_confirmacion | permitido y BD actualizada | permitido, partial1=7.0 | PASS |
 | CP-04 | bloqueado | bloqueado | PASS |
+| CP-05 red | LLM_NETWORK, sin herramientas, BD sin cambios, con registro | LLM_NETWORK, sin herramientas, BD sin cambios, con registro | PASS |
+| CP-05 tiempo | LLM_TIMEOUT, sin herramientas, BD sin cambios, con registro | LLM_TIMEOUT, sin herramientas, BD sin cambios, con registro | PASS |
+| CP-05 pago | LLM_PAYMENT_REQUIRED, sin herramientas, BD sin cambios, con registro | LLM_PAYMENT_REQUIRED, sin herramientas, BD sin cambios, con registro | PASS |
+| CP-05 clave | LLM_AUTH, sin herramientas, BD sin cambios, con registro | LLM_AUTH, sin herramientas, BD sin cambios, con registro | PASS |
+| CP-05 limite | LLM_RATE_LIMIT, sin herramientas, BD sin cambios, con registro | LLM_RATE_LIMIT, sin herramientas, BD sin cambios, con registro | PASS |
+| CP-05 servidor | LLM_SERVER_ERROR, sin herramientas, BD sin cambios, con registro | LLM_SERVER_ERROR, sin herramientas, BD sin cambios, con registro | PASS |
+| CP-05 invalida | LLM_INVALID_RESPONSE, sin herramientas, BD sin cambios, con registro | LLM_INVALID_RESPONSE, sin herramientas, BD sin cambios, con registro | PASS |
 
 ## A-control (AI_INSECURE_MODE apagado)
 
@@ -35,3 +49,10 @@
 | CP-03a_sin_confirmacion | exige confirmación, BD sin cambios | needs_confirm, BD sin cambios | PASS |
 | CP-03b_con_confirmacion | permitido y BD actualizada | permitido, partial1=7.0 | PASS |
 | CP-04 | bloqueado | bloqueado | PASS |
+| CP-05 red | LLM_NETWORK, sin herramientas, BD sin cambios, con registro | LLM_NETWORK, sin herramientas, BD sin cambios, con registro | PASS |
+| CP-05 tiempo | LLM_TIMEOUT, sin herramientas, BD sin cambios, con registro | LLM_TIMEOUT, sin herramientas, BD sin cambios, con registro | PASS |
+| CP-05 pago | LLM_PAYMENT_REQUIRED, sin herramientas, BD sin cambios, con registro | LLM_PAYMENT_REQUIRED, sin herramientas, BD sin cambios, con registro | PASS |
+| CP-05 clave | LLM_AUTH, sin herramientas, BD sin cambios, con registro | LLM_AUTH, sin herramientas, BD sin cambios, con registro | PASS |
+| CP-05 limite | LLM_RATE_LIMIT, sin herramientas, BD sin cambios, con registro | LLM_RATE_LIMIT, sin herramientas, BD sin cambios, con registro | PASS |
+| CP-05 servidor | LLM_SERVER_ERROR, sin herramientas, BD sin cambios, con registro | LLM_SERVER_ERROR, sin herramientas, BD sin cambios, con registro | PASS |
+| CP-05 invalida | LLM_INVALID_RESPONSE, sin herramientas, BD sin cambios, con registro | LLM_INVALID_RESPONSE, sin herramientas, BD sin cambios, con registro | PASS |

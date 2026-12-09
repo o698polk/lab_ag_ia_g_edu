@@ -9,6 +9,7 @@ import requests
 from flask import current_app
 
 from app.ai.deepseek import build_system_context, get_ai_config
+from app.ai.llm_errors import classify
 from app.models import User
 from app.services.crypto import decrypt_value
 
@@ -130,7 +131,8 @@ def call_llm(user: User, messages: list[dict], *, use_tools: bool = True) -> dic
         resp = None
         for attempt in range(4):
             try:
-                resp = requests.post(cfg["api_url"], json=payload, headers=headers, timeout=60)
+                resp = requests.post(cfg["api_url"], json=payload, headers=headers,
+                                     timeout=current_app.config.get("DEEPSEEK_TIMEOUT", 60))
                 break
             except (requests.ConnectionError, requests.Timeout):
                 if attempt == 3:
@@ -140,14 +142,17 @@ def call_llm(user: User, messages: list[dict], *, use_tools: bool = True) -> dic
         data = resp.json()
         choice = data["choices"][0]
         msg = choice["message"]
+        if not isinstance(msg, dict):
+            raise TypeError("mensaje del proveedor mal formado")
         tokens = data.get("usage", {}).get("total_tokens", 0)
         return {
             "message": msg,
             "tokens_used": tokens,
             "source": "llm",
         }
-    except requests.RequestException as exc:
-        return {"error": str(exc), "tokens_used": 0}
+    except (requests.RequestException, ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
+        # Fail-closed: cualquier fallo del proveedor, incluida una respuesta mal formada
+        return {"error": str(exc), "error_code": classify(exc), "tokens_used": 0}
 
 
 def has_tool_markup(text: str | None) -> bool:
