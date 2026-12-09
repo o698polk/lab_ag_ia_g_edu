@@ -6,3 +6,5 @@ TFM_revision/
 Trabajo_Final_Master*.docx
 Correciones_TFM.txt
 OVA-2/
+# Secretos locales (usar .env.example como plantilla)
+.env
