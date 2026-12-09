@@ -137,7 +137,7 @@ CREATE TABLE `ai_config` (
 --
 
 INSERT INTO `ai_config` (`id`, `api_key_encrypted`, `model`, `temperature`, `system_prompt`, `is_enabled`, `updated_at`) VALUES
-(1, 'gAAAAABqzDdGIRmbMfjxhDGPOrh_6WuAAz544FX8IIj4pq5RdyBTYJhhtZ_sj5w3HNzsJH1-nT5kWUnBhSkN6uHPQP1mP0o3onVV5frGfxzO1enqzjQatf5tzl8jENWa7nkDNqs2S9fJ', 'deepseek-v4-flash', 0.3, 'Eres el asistente del Sistema de Gestión Académica Institucional.', 1, '2026-10-12 01:26:30');
+(1, NULL, 'deepseek-v4-flash', 0.3, 'Eres el asistente del Sistema de Gestión Académica Institucional.', 1, '2026-10-12 01:26:30');
 
 -- --------------------------------------------------------
 

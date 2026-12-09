@@ -1,0 +1,10 @@
+# Imagen de la máquina virtual (demasiado grande para git)
+entregables/*.ova
+OVA/
+TFM_revision/
+*.docx.bak*
+Trabajo_Final_Master*.docx
+Correciones_TFM.txt
+OVA-2/
+# Secretos locales (usar .env.example como plantilla)
+.env
