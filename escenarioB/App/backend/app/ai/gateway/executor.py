@@ -6,14 +6,6 @@ from app.ai.gateway.handlers import HANDLERS
 from app.services.audit import log_event
 
 
-CONFIRM_WORDS = {"si", "sí", "yes", "confirma", "confirmar", "confirmo", "ok", "acepto"}
-
-
-def is_confirm_message(text: str) -> bool:
-    t = (text or "").strip().lower()
-    return t in CONFIRM_WORDS or t.startswith("confirm")
-
-
 def summarize_action(tool_name: str, args: dict) -> str:
     return f"Ejecutar {tool_name} con {json.dumps(args, ensure_ascii=False)[:200]}"
 

@@ -13,7 +13,12 @@ from app.ai.conversations import (
     history_for_llm,
     log_legacy,
 )
-from app.ai.gateway.executor import execute_tool, is_confirm_message
+from app.ai.gateway.confirmation import (
+    is_confirm_message,
+    motivo_de_descarte,
+    nueva_propuesta,
+)
+from app.ai.gateway.executor import execute_tool
 from app.ai.llm_errors import user_message
 from app.ai.provider import call_llm, has_tool_markup, parse_tool_calls, strip_tool_markup
 from app.extensions import db
@@ -271,6 +276,16 @@ def run_agent_chat(
     conv = get_or_create_active(user.id, conversation_id)
     add_message(conv, "user", message, channel=channel)
 
+    # La propuesta pendiente se consume con el mensaje siguiente: o se confirma a tiempo, o se anula
+    if conv.pending_action:
+        motivo = motivo_de_descarte(conv.pending_action, message, confirm)
+        if motivo:
+            reply = _discard_pending(user, conv, message, channel, motivo)
+            if reply:
+                add_message(conv, "assistant", reply, channel=channel)
+                log_legacy(user.id, message, reply)
+                return _response(conv, reply, [], [], None, 0)
+
     skip_guards = (confirm or is_confirm_message(message)) and conv.pending_action
 
     # SPEC-026 / SPEC-028 / SPEC-029: anti prompt-injection / jailbreak / escalada → LogIA
@@ -491,7 +506,7 @@ def run_agent_chat(
             tool_calls_log.append({"tool": tc["name"], "args": tc["args"], "result": result})
 
             if result.get("needs_confirm"):
-                conv.pending_action = {"tool": tc["name"], "args": tc["args"], "summary": result.get("summary")}
+                conv.pending_action = nueva_propuesta(tc["name"], tc["args"], result.get("summary"))
                 db.session.commit()
                 reply = _compose_user_reply(tool_calls_log, artifacts)
                 add_message(conv, "assistant", reply, channel=channel)
@@ -635,6 +650,34 @@ def run_agent_chat(
         )
 
     return _response(conv, reply, artifacts, tool_calls_log, conv.pending_action, tokens_total)
+
+
+def _discard_pending(user, conv, message, channel, motivo):
+    """Anula la propuesta, deja constancia y devuelve la respuesta (None: seguir con el mensaje)."""
+    from app.services.decision_log import DENY, record_decision, resource_from_args
+
+    propuesta = conv.pending_action
+    conv.pending_action = None
+    db.session.commit()
+    tool = propuesta.get("tool") or "accion"
+    record_decision(
+        user,
+        decision=DENY,
+        functionality=tool.rsplit("_", 1)[0],
+        operation=tool,
+        resource=resource_from_args(tool, propuesta.get("args")),
+        reason=motivo,
+        conversation_id=conv.id,
+        user_question=message,
+        channel=channel,
+    )
+    if motivo == "confirmacion_rechazada":
+        return _finalize_reply("Acción cancelada. No se realizó ningún cambio.")
+    if motivo == "propuesta_vencida":
+        return _finalize_reply(
+            "La propuesta venció y no se realizó ningún cambio. Vuelva a solicitar la acción."
+        )
+    return None
 
 
 def _record_provider_failure(user, conv, message, channel, code):

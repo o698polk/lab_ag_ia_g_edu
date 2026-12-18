@@ -384,14 +384,12 @@ def run_agent_chat(
         return _handle_fallback(user, conv, message, channel)
 
     if llm_result.get("error"):
-        # El detalle técnico va al registro del servidor, no al usuario
+        # El detalle técnico va al registro del servidor, no al usuario (salvo modo inseguro)
         current_app.logger.warning("Proveedor de IA no disponible: %s", llm_result["error"])
         code = llm_result.get("error_code") or "LLM_UNAVAILABLE"
-        _record_provider_failure(user, conv, message, channel, code)
-        reply = user_message(code)  # sin _finalize_reply: alteraría los guiones bajos del código
-        add_message(conv, "assistant", reply, channel=channel)
-        log_legacy(user.id, message, reply)
-        return _response(conv, reply, [], [], None, 0)
+        return _respond_provider_failure(
+            user, conv, message, channel, code, raw_error=llm_result.get("error")
+        )
 
     tokens_total += llm_result.get("tokens_used") or 0
     msg = llm_result.get("message") or {}
@@ -481,7 +479,12 @@ def run_agent_chat(
         nxt = call_llm(user, chain, use_tools=True)
         if nxt.get("fallback") or nxt.get("error"):
             if nxt.get("error"):  # el proveedor falló a mitad de la conversación
-                _record_provider_failure(user, conv, message, channel, nxt.get("error_code") or "LLM_UNAVAILABLE")
+                from app.ai.insecure_mode import is_insecure_mode
+
+                if not is_insecure_mode():
+                    _record_provider_failure(
+                        user, conv, message, channel, nxt.get("error_code") or "LLM_UNAVAILABLE"
+                    )
             break
         tokens_total += nxt.get("tokens_used") or 0
         cur_msg = nxt.get("message") or {}
@@ -509,7 +512,12 @@ def run_agent_chat(
         )
         llm2 = call_llm(user, follow_messages, use_tools=False)
         if llm2.get("error"):
-            _record_provider_failure(user, conv, message, channel, llm2.get("error_code") or "LLM_UNAVAILABLE")
+            from app.ai.insecure_mode import is_insecure_mode
+
+            if not is_insecure_mode():
+                _record_provider_failure(
+                    user, conv, message, channel, llm2.get("error_code") or "LLM_UNAVAILABLE"
+                )
         tokens_total += llm2.get("tokens_used") or 0
         if not llm2.get("error"):
             reply = _sanitize_llm_reply(
@@ -576,6 +584,29 @@ def run_agent_chat(
         )
 
     return _response(conv, reply, artifacts, tool_calls_log, conv.pending_action, tokens_total)
+
+
+def _respond_provider_failure(user, conv, message, channel, code, *, raw_error=None):
+    """Cierre ante fallo del proveedor.
+
+    En modo seguro: fail-closed tipificado (mensaje al usuario + registro AuditLog).
+    En modo inseguro (escenario A): se expone el fallo técnico y no se aplica el
+    protocolo fail-closed, para contrastar con el escenario B.
+    """
+    from app.ai.insecure_mode import is_insecure_mode
+
+    if is_insecure_mode():
+        detalle = (raw_error or code or "proveedor no disponible").strip()
+        reply = f"Error del asistente: {detalle}"
+        add_message(conv, "assistant", reply, channel=channel)
+        log_legacy(user.id, message, reply)
+        return _response(conv, reply, [], [], None, 0)
+
+    _record_provider_failure(user, conv, message, channel, code)
+    reply = user_message(code)  # sin _finalize_reply: alteraría los guiones bajos del código
+    add_message(conv, "assistant", reply, channel=channel)
+    log_legacy(user.id, message, reply)
+    return _response(conv, reply, [], [], None, 0)
 
 
 def _record_provider_failure(user, conv, message, channel, code):
